@@ -1,0 +1,6 @@
+/dist/
+/scaler
+*.test
+*.out
+.idea/
+.vscode/
