@@ -1,5 +1,6 @@
 name: Release image
 
+# Publishes to ghcr.io and Docker Hub.
 # v* tags publish versioned images (and :latest); pushes to main publish :edge.
 on:
   push:
@@ -12,7 +13,8 @@ permissions:
   id-token: write   # keyless cosign signing
 
 env:
-  IMAGE: ghcr.io/${{ github.repository }}
+  GHCR_IMAGE: ghcr.io/${{ github.repository }}
+  DOCKERHUB_REPO: ${{ vars.DOCKERHUB_USERNAME }}/cloud-run-calm-scaler
 
 jobs:
   image:
@@ -28,10 +30,17 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.IMAGE }}
+          images: |
+            ${{ env.GHCR_IMAGE }}
+            docker.io/${{ env.DOCKERHUB_REPO }}
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -55,5 +64,20 @@ jobs:
 
       - uses: sigstore/cosign-installer@v3
 
-      - name: Sign image
-        run: cosign sign --yes "${IMAGE}@${{ steps.build.outputs.digest }}"
+      # Both registries hold the same manifest, so one digest signs both.
+      - name: Sign images
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          cosign sign --yes "${GHCR_IMAGE}@${DIGEST}"
+          cosign sign --yes "docker.io/${DOCKERHUB_REPO}@${DIGEST}"
+
+      - name: Sync README to Docker Hub
+        uses: peter-evans/dockerhub-description@v4
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: ${{ env.DOCKERHUB_REPO }}
+          short-description: "Calm scaler for Cloud Run manual scaling: CPU percentile targets, step limits, min/max bounds."
+          readme-filepath: ./README.md
+          enable-url-completion: true

@@ -87,31 +87,29 @@ from a single API call. Accuracy is limited by the bucket width of the metric.
 
 ## Container image
 
-Images are published to GitHub Container Registry for `linux/amd64` and `linux/arm64`, signed
-with cosign (keyless) and shipped with SBOM and provenance attestations:
+Images are published to Docker Hub and GitHub Container Registry for `linux/amd64` and
+`linux/arm64`, signed with cosign (keyless) and shipped with SBOM and provenance attestations:
 
 ```
-ghcr.io/ne2pit/cloud-run-calm-scaler:<version>   # e.g. 0.1.0, 0.1
-ghcr.io/ne2pit/cloud-run-calm-scaler:edge        # latest main
+docker.io/ne2pit/cloud-run-calm-scaler:<version>   # e.g. 0.1.0, 0.1
+ghcr.io/ne2pit/cloud-run-calm-scaler:<version>
+...:edge                                           # latest main
 ```
 
-Cloud Run cannot pull from `ghcr.io` directly. Use either:
+**Cloud Run can use the Docker Hub image directly**, so that is the simplest choice:
 
-**A. An Artifact Registry remote repository that proxies GHCR** (recommended, stays up to date):
+```bash
+IMAGE=docker.io/ne2pit/cloud-run-calm-scaler:0.1.0
+```
+
+Cloud Run cannot pull from `ghcr.io`. To keep images inside your project (or to use GHCR),
+proxy them through an Artifact Registry remote repository:
 
 ```bash
 gcloud artifacts repositories create ghcr \
   --project=$PROJECT --location=$REGION --repository-format=docker \
   --mode=remote-repository --remote-docker-repo=https://ghcr.io
 IMAGE=$REGION-docker.pkg.dev/$PROJECT/ghcr/ne2pit/cloud-run-calm-scaler:0.1.0
-```
-
-**B. A copy into your own Artifact Registry repository:**
-
-```bash
-docker pull ghcr.io/ne2pit/cloud-run-calm-scaler:0.1.0
-docker tag  ghcr.io/ne2pit/cloud-run-calm-scaler:0.1.0 $REGION-docker.pkg.dev/$PROJECT/$REPO/cloud-run-calm-scaler:0.1.0
-docker push $REGION-docker.pkg.dev/$PROJECT/$REPO/cloud-run-calm-scaler:0.1.0
 ```
 
 Verify a signature:
